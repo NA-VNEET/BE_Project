@@ -1,0 +1,32 @@
+model:
+  backend: yolov8
+  path: models/best.pt
+  confidence_threshold: 0.35
+  iou_threshold: 0.45
+  image_size: 640
+  device: auto  # auto | cpu | cuda | mps
+
+severity:
+  low_threshold: 0.01    # normalized area < this → LOW
+  medium_threshold: 0.04  # normalized area < this → MEDIUM, else HIGH
+
+image:
+  max_upload_size_mb: 20
+  supported_formats:
+    - jpg
+    - jpeg
+    - png
+    - webp
+
+annotation:
+  colors:
+    low: [0, 200, 0]       # green (BGR)
+    medium: [0, 165, 255]  # orange (BGR)
+    high: [0, 0, 220]      # red (BGR)
+  box_thickness: 2
+  font_scale: 0.6
+  font_thickness: 2
+
+logging:
+  level: INFO
+  format: "%(asctime)s [%(levelname)s] %(name)s: %(message)s"

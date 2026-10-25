@@ -1,0 +1,792 @@
+# Project: Real-Time AI-Based Pothole Detection and Severity Classification Using YOLOv8
+
+## 1. Your Role
+
+Act as a senior computer vision engineer, machine learning engineer, Python backend developer, and software architect.
+
+Your task is to design and implement a complete, working, well-structured application for **real-time pothole detection and severity classification using images**, initially using YOLOv8.
+
+This is an academic final-year engineering project titled:
+
+**"AI-Driven Vision-Based Pothole Detection for Improved Road Safety"**
+
+Do not provide only a tutorial, pseudocode, or a single Python script. Build a functional, modular application with a clean user interface, reusable components, error handling, testing, documentation, and a clear setup process.
+
+Prioritize correctness, modularity, maintainability, and the ability to upgrade from YOLOv8 to YOLOv11 in the future.
+
+---
+
+## 2. Core Objectives
+
+The application must:
+
+1. Detect potholes in uploaded road images using a YOLOv8 object detection model.
+2. Support real-time inference on incoming images or frames from a live camera feed.
+3. Draw bounding boxes around detected potholes.
+4. Display confidence scores for each detection.
+5. Classify detected potholes into severity levels: Low, Medium, and High.
+6. Display detection statistics and severity counts.
+7. Generate annotated output images that users can view and download.
+8. Maintain a clean separation between the user interface, inference engine, model configuration, severity classification, and output processing.
+9. Allow YOLOv11 to be introduced later by changing the model configuration or model adapter rather than rewriting the application.
+10. Provide a reproducible development and testing environment suitable for a final-year engineering project.
+
+Important distinction: Support image uploads as the primary workflow. Also support webcam or video-frame processing as an optional real-time mode if feasible.
+
+Do not claim that a single uploaded image constitutes continuous real-time video detection.
+
+---
+
+## 3. Recommended Technology Stack
+
+Use the following stack unless there is a strong technical reason to change something.
+
+### Backend and computer vision
+- Python 3.10 or 3.11, selecting versions compatible with the chosen Ultralytics and PyTorch releases.
+- Ultralytics YOLOv8.
+- PyTorch.
+- OpenCV.
+- Pillow.
+- NumPy.
+- Pydantic where useful for configuration or data validation.
+
+### User interface
+Use Streamlit for the initial implementation.
+
+The UI should be professional, responsive, intuitive, and appropriate for an academic demonstration.
+
+### Testing and quality assurance
+- pytest.
+- unittest.mock or pytest monkeypatching for model-independent tests.
+- Ruff for linting and formatting, if practical.
+
+### Environment and dependencies
+- requirements.txt with compatible dependency versions.
+- .env.example only if environment variables are needed.
+- .gitignore.
+- README.md.
+- Configuration file for model paths, thresholds, and runtime settings.
+
+Do not introduce Docker, a database, authentication, cloud storage, or a separate web framework unless they are genuinely necessary for the initial working version.
+
+Keep the application easy to run on a student's laptop.
+
+---
+
+## 4. Application Architecture
+
+Design the project with clear responsibilities.
+
+Use a structure similar to:
+
+pothole-detection/
+|
+|-- app.py
+|-- requirements.txt
+|-- README.md
+|-- .gitignore
+|-- pytest.ini
+|
+|-- config/
+|   |-- config.yaml
+|   |-- model_config.py
+|
+|-- models/
+|   |-- README.md
+|   |-- .gitkeep
+|
+|-- src/
+|   |-- __init__.py
+|   |
+|   |-- detection/
+|   |   |-- __init__.py
+|   |   |-- base_detector.py
+|   |   |-- ultralytics_detector.py
+|   |   |-- detector_factory.py
+|   |   |-- schemas.py
+|   |
+|   |-- severity/
+|   |   |-- __init__.py
+|   |   |-- severity_classifier.py
+|   |
+|   |-- processing/
+|   |   |-- __init__.py
+|   |   |-- image_processor.py
+|   |   |-- annotation.py
+|   |
+|   |-- services/
+|   |   |-- __init__.py
+|   |   |-- detection_service.py
+|   |   |-- metrics_service.py
+|   |
+|   |-- utils/
+|       |-- __init__.py
+|       |-- image_utils.py
+|       |-- logging_config.py
+|
+|-- tests/
+|   |-- test_severity_classifier.py
+|   |-- test_image_utils.py
+|   |-- test_detection_service.py
+|   |-- test_detector_factory.py
+|   |-- test_validation.py
+|
+|-- sample_images/
+|   |-- README.md
+|
+|-- outputs/
+|   |-- .gitkeep
+|
+|-- docs/
+    |-- architecture.md
+    |-- model_migration.md
+    |-- testing.md
+
+You may adjust the directory structure when necessary, but preserve the separation of concerns.
+
+### Architecture requirements
+
+A. Base detector interface
+
+Create an abstract detector interface with methods for:
+- Loading a model.
+- Detecting objects in an image.
+- Returning normalized detection results.
+- Exposing model metadata.
+
+B. YOLOv8 adapter
+
+Implement the initial detector using the Ultralytics YOLO API.
+
+All YOLO-specific inference logic must stay inside the adapter.
+
+C. Detector factory
+
+Create a factory that selects a detector using configuration.
+
+For example:
+
+MODEL_BACKEND=yolov8
+
+Later, the application should be able to use:
+
+MODEL_BACKEND=yolov11
+
+The YOLOv11 implementation can be added later as another adapter. Do not pretend that a YOLOv8 model file is a YOLOv11 model.
+
+D. Detection service
+
+The service must coordinate:
+- Image validation.
+- Model inference.
+- Confidence filtering.
+- Bounding-box normalization.
+- Severity classification.
+- Annotation.
+- Statistics generation.
+
+E. UI
+
+The Streamlit application must call the detection service instead of directly implementing model inference inside app.py.
+
+The UI must not depend on the internal result format returned by Ultralytics. It should consume a common application-level detection schema.
+
+---
+
+## 5. YOLOv8 Model Integration
+
+Use YOLOv8 as the initial object detector.
+
+Support two model-loading options:
+
+1. A pretrained YOLOv8 model fine-tuned for pothole detection.
+2. A user-provided custom-trained YOLOv8 weights file, such as best.pt.
+
+The model must be configurable through a configuration file or environment variables.
+
+Suggested settings:
+
+MODEL_BACKEND=yolov8
+MODEL_PATH=models/best.pt
+CONFIDENCE_THRESHOLD=0.35
+IOU_THRESHOLD=0.45
+IMAGE_SIZE=640
+DEVICE=auto
+
+Treat these as initial defaults, not universal optimal values. Make them configurable.
+
+### Critical model requirements
+
+- Do not assume that a generic pretrained YOLOv8 model already recognizes potholes.
+- Do not silently use COCO-pretrained weights and claim that they provide valid pothole detection.
+- If custom pothole weights are unavailable, clearly report that the application is running in an unconfigured state.
+- Provide a clear message explaining how to add trained weights.
+- If you choose to download a publicly available pothole model, verify its source, class names, task, and license before recommending it.
+- Never silently download a large model when the application starts.
+- Load the model lazily or through a suitable caching mechanism.
+- Cache the model to avoid reloading it for every uploaded image.
+- Support CPU inference and GPU inference where available.
+- Detect device availability safely and handle unsupported configurations.
+- Avoid requiring a GPU just to launch the UI or run unit tests.
+
+The model path must not be hardcoded in multiple files.
+
+### Inference output
+
+For every detection, return a consistent representation containing:
+
+- Class ID.
+- Class name.
+- Confidence score.
+- Bounding box in pixel coordinates.
+- Bounding box normalized to image dimensions.
+- Severity label.
+- Optional severity confidence or evidence, if genuinely available.
+
+Validate bounding-box coordinates and ensure that boxes remain within the image dimensions.
+
+---
+
+## 6. Image Upload and Validation
+
+The application must support common image formats:
+- JPG/JPEG.
+- PNG.
+- WEBP, if supported by the installed libraries.
+
+Implement the following safeguards:
+
+- Reject unsupported file types.
+- Handle corrupt or unreadable images.
+- Correctly handle RGB, RGBA, and grayscale inputs.
+- Apply EXIF orientation correction where applicable.
+- Prevent invalid dimensions or empty images from reaching inference.
+- Set a reasonable configurable upload-size limit.
+- Display useful error messages instead of stack traces.
+- Avoid modifying the original uploaded image.
+- Convert images into the color format expected by the model.
+
+For each uploaded image, display:
+1. Original image.
+2. Annotated image.
+3. Number of potholes detected.
+4. Confidence of each detection.
+5. Severity of each pothole.
+6. Processing time.
+7. Model name and inference device.
+
+Provide a download button for the annotated image.
+
+Ensure correct RGB/BGR conversion between Pillow, Streamlit, OpenCV, and the model.
+
+---
+
+## 7. Severity Classification: Low, Medium, High
+
+Implement a dedicated severity-classification module.
+
+Every detected pothole should receive one of these severity labels:
+
+- LOW
+- MEDIUM
+- HIGH
+
+### Important scientific constraint
+
+A bounding box alone does not provide reliable physical pothole depth, volume, or real-world dimensions.
+
+Do not claim that severity classification is physically accurate merely because the model detects a pothole.
+
+Implement severity classification as a configurable, clearly documented baseline.
+
+### Initial baseline approach
+
+Implement a heuristic based on the apparent area of the bounding box relative to the full image:
+
+normalized_area = bounding_box_area / image_area
+
+Use configurable thresholds to map normalized area to LOW, MEDIUM, and HIGH.
+
+For example, begin with configurable thresholds such as:
+
+- LOW: normalized area below 0.01.
+- MEDIUM: normalized area from 0.01 to below 0.04.
+- HIGH: normalized area of 0.04 or greater.
+
+These are illustrative initial thresholds only. Do not describe them as validated engineering standards.
+
+Place thresholds in configuration rather than hardcoding them into multiple files.
+
+Consider image resolution, camera distance, perspective, and road geometry when explaining the limitations of this baseline.
+
+### Better future approaches
+
+Design the severity module so it can later be replaced by:
+- A dedicated severity classification model.
+- A model trained on labeled severity categories.
+- Segmentation-based size estimation.
+- Depth estimation or multi-view geometry where appropriate.
+- A calibrated model using known reference measurements.
+
+Do not implement fake depth estimation or fabricate severity probabilities.
+
+Display a note in the UI explaining that the current severity score is an apparent-size-based estimate and is not a certified road-safety assessment.
+
+---
+
+## 8. Bounding Boxes and Annotation
+
+Draw bounding boxes on a copy of the original image.
+
+Each box should display:
+- Class label.
+- Confidence percentage.
+- Severity label.
+
+Use visually distinct, configurable colors for severity classes.
+
+Suggested convention:
+- Low: green.
+- Medium: orange or yellow.
+- High: red.
+
+Ensure text remains legible against the image.
+
+Avoid drawing labels outside the image boundaries.
+
+Implement annotation in a separate module so the UI and inference code remain independent.
+
+If there are no detections, display the original image or an annotated copy with a clear "No potholes detected" message.
+
+Do not confuse a lack of detections with proof that an image contains no potholes.
+
+---
+
+## 9. Streamlit User Interface
+
+Build a polished dashboard suitable for demonstrating the project to faculty members.
+
+### Sidebar
+
+Include:
+- Application name and short description.
+- Model backend.
+- Model status.
+- Confidence threshold slider.
+- IoU threshold slider.
+- Image size selection.
+- Device information.
+- Optional toggle for advanced settings.
+
+Avoid presenting settings that cannot actually affect inference.
+
+### Main page
+
+Include:
+
+1. Project title and description.
+2. Upload-image interface.
+3. Image preview.
+4. Detect Potholes button.
+5. Side-by-side original and annotated images.
+6. Summary metrics.
+7. Detection results table.
+8. Processing-time display.
+9. Annotated-image download button.
+10. Clear error and warning messages.
+
+### Summary metrics
+
+Show:
+- Total potholes detected.
+- Low-severity count.
+- Medium-severity count.
+- High-severity count.
+- Inference time in milliseconds.
+- Average confidence, when detections exist.
+
+### Results table
+
+Display:
+- Detection number.
+- Class.
+- Confidence.
+- Bounding-box coordinates.
+- Apparent area percentage.
+- Severity.
+
+Make the table readable on standard laptop screens.
+
+### Additional interface requirements
+
+- Use Streamlit caching appropriately.
+- Do not run inference repeatedly on every ordinary UI rerun.
+- Use session state or another suitable mechanism to retain results.
+- Provide a clear/reset action.
+- Handle the model-not-configured state gracefully.
+- Display a disclaimer about the heuristic severity classification.
+
+---
+
+## 10. Optional Real-Time Camera Mode
+
+After the image-upload workflow is complete, implement webcam inference if feasible.
+
+Requirements:
+- Allow the user to start and stop camera processing.
+- Process incoming frames using the same detector interface.
+- Draw detections and severity labels on frames.
+- Display FPS and inference latency.
+- Avoid accumulating an unbounded number of frames in memory.
+- Handle unavailable cameras and camera permission errors.
+- Release camera resources when the session stops.
+- Avoid creating unnecessary background threads or processes.
+- Keep image-upload mode fully functional even when camera mode is unavailable.
+
+Use a suitable Streamlit-compatible camera or video-processing approach.
+
+Do not describe processing of individual uploaded images as live video inference.
+
+If robust continuous video processing is impractical within the initial implementation, complete the image-upload workflow first and document camera mode as a separate extension rather than shipping a broken implementation.
+
+---
+
+## 11. Performance and Reliability
+
+Implement reasonable performance practices:
+
+- Load the detector once and reuse it.
+- Avoid unnecessary image copies.
+- Use configurable inference image size.
+- Record model loading time separately from inference time.
+- Report per-image inference latency.
+- Use GPU acceleration when supported.
+- Do not assume that GPU is available.
+- Handle out-of-memory and model-loading errors gracefully.
+- Keep inference synchronous for the initial image workflow.
+- Use explicit resource cleanup for camera mode.
+
+Display timing metrics accurately. Do not include model-loading time in inference time unless explicitly labeled.
+
+Do not promise a specific FPS without measuring it on the actual hardware and model.
+
+---
+
+## 12. Testing and Quality Assurance
+
+Implement meaningful tests with pytest.
+
+At minimum, test the following.
+
+### Image validation
+- Valid RGB image.
+- Grayscale image.
+- RGBA image.
+- Corrupt image.
+- Unsupported file format.
+- Oversized upload.
+- Invalid image dimensions.
+
+### Severity classifier
+- Small bounding box.
+- Medium bounding box.
+- Large bounding box.
+- Threshold boundary conditions.
+- Bounding box outside image bounds.
+- Invalid or zero-area bounding box.
+
+### Detection service
+- Successful inference using a mocked detector.
+- No detections.
+- Multiple detections.
+- Confidence filtering.
+- Invalid detector output.
+- Correct severity assignment.
+- Correct detection counts.
+- Annotation output generation.
+
+### Detector factory
+- Correct selection of YOLOv8 backend.
+- Unsupported backend error.
+- Missing weights file.
+- Invalid model configuration.
+
+### Testing rules
+
+- Unit tests must not require downloading weights.
+- Unit tests must not require a GPU.
+- Mock external model inference where appropriate.
+- Include a separate optional integration test for a real trained model.
+- Make tests deterministic.
+- Do not fabricate test results or claim that tests pass without running them.
+
+Target good test coverage of core application logic, with a stretch goal of at least 85% coverage for testable non-UI modules.
+
+---
+
+## 13. Logging and Error Handling
+
+Use Python logging instead of scattered print statements.
+
+Log relevant events such as:
+- Application initialization.
+- Model loading.
+- Model-loading failures.
+- Image validation failures.
+- Inference completion.
+- Inference latency.
+- Camera initialization and shutdown.
+
+Do not log sensitive image data or unnecessarily expose internal file paths to users.
+
+Provide friendly UI errors while retaining useful diagnostic information in developer logs.
+
+Avoid broad exception handling that silently suppresses errors.
+
+---
+
+## 14. YOLOv11 Migration Strategy
+
+This is a critical architectural requirement.
+
+The initial implementation must use YOLOv8, but later migration to YOLOv11 should require minimal code changes.
+
+Create a common detector interface and normalized output schema independent of the Ultralytics result objects.
+
+All model-specific logic must be isolated behind the detector interface.
+
+For the future YOLOv11 migration:
+
+1. Add a YOLOv11 adapter implementing the same interface.
+2. Register the new backend in the detector factory.
+3. Configure the new backend and weights path.
+4. Run the existing application-level test suite.
+5. Verify class names, bounding-box formats, confidence values, and device handling.
+6. Compare accuracy and inference latency on the same evaluation dataset.
+
+The UI, severity module, annotation module, and detection service should not need model-specific rewrites.
+
+Do not implement a fake YOLOv11 backend now.
+
+Do not assume that a YOLOv8-trained weights file is automatically compatible with YOLOv11. Explain that the new architecture may require separate training or a verified compatible checkpoint.
+
+Document the migration steps in docs/model_migration.md.
+
+---
+
+## 15. Dataset and Training Support
+
+The application must support custom pothole weights.
+
+Provide documentation for the expected dataset format and how to train the initial model.
+
+Use a YOLO-format dataset with:
+- Training images and labels.
+- Validation images and labels.
+- A data.yaml configuration file.
+- Consistent pothole class IDs and class names.
+
+Provide an optional training script, for example:
+
+scripts/train_yolov8.py
+
+The script should support configurable:
+- Base model.
+- Dataset YAML path.
+- Number of epochs.
+- Image size.
+- Batch size.
+- Device.
+
+Keep training dependencies and commands documented separately from normal application inference.
+
+Do not require model training just to launch the UI.
+
+Do not invent a dataset, download an unverified dataset, or claim model accuracy without evaluating it.
+
+If no pothole-trained weights are supplied, clearly explain that meaningful pothole detection requires a trained or verified pothole-specific checkpoint.
+
+If useful, document how to split data into training, validation, and test sets without data leakage.
+
+For severity classification, explain that a detector trained only on a single pothole class cannot automatically learn reliable low/medium/high severity without appropriate labels or a separate classification strategy.
+
+---
+
+## 16. Evaluation Metrics
+
+Design the project so that model performance can later be evaluated using:
+- Precision.
+- Recall.
+- F1-score.
+- mAP@0.5.
+- mAP@0.5:0.95.
+- Inference latency.
+- FPS for continuous video processing, where relevant.
+
+Explain that detection metrics require ground-truth labels and a suitable evaluation dataset.
+
+Do not calculate model accuracy from confidence scores alone.
+
+Do not report invented benchmark values.
+
+Keep detection quality separate from severity-classification quality.
+
+For future severity evaluation, recommend a labeled test set and suitable classification metrics, such as per-class precision, recall, F1-score, and a confusion matrix.
+
+---
+
+## 17. Documentation
+
+Write a complete README.md that includes:
+
+1. Project overview.
+2. Features.
+3. Architecture overview.
+4. Project directory structure.
+5. Prerequisites.
+6. Virtual environment setup.
+7. Dependency installation.
+8. How to configure model weights.
+9. How to run the Streamlit application.
+10. How to use image detection.
+11. How to run tests.
+12. How to train or fine-tune YOLOv8.
+13. Explanation of severity classification.
+14. Limitations.
+15. Future YOLOv11 migration plan.
+16. Troubleshooting.
+17. License and attribution notes for third-party models or datasets, where applicable.
+
+Include exact commands for Linux/Ubuntu.
+
+For example, show how to create a virtual environment, activate it, install dependencies, and start the application.
+
+Ensure all commands match the actual files and scripts you create.
+
+---
+
+## 18. Implementation Workflow
+
+Work in the following order.
+
+### Phase 1: Inspect and plan
+- Inspect the existing repository, if one exists.
+- Identify the current files and dependencies.
+- Avoid overwriting unrelated work.
+- Present a short implementation plan.
+- Identify assumptions and missing assets, especially trained model weights.
+
+### Phase 2: Build the core
+- Create the configuration system.
+- Implement the common detector interface.
+- Implement the YOLOv8 adapter.
+- Implement normalized detection schemas.
+- Implement image validation and processing.
+- Implement severity classification.
+- Implement annotation and summary metrics.
+
+### Phase 3: Build the user interface
+- Implement the Streamlit dashboard.
+- Connect it to the detection service.
+- Add upload, inference, results, and download features.
+- Add clear loading, success, warning, and error states.
+
+### Phase 4: Add optional camera support
+- Implement camera inference if feasible.
+- Reuse the same detector and detection service.
+- Verify resource cleanup and error handling.
+
+### Phase 5: Add testing
+- Write unit tests.
+- Mock model inference.
+- Run pytest.
+- Fix actual failures.
+- Report which tests passed and which remain unverified.
+
+### Phase 6: Document and verify
+- Write README.md.
+- Document the architecture and model migration strategy.
+- Verify imports, configuration, and launch commands.
+- Review the complete application for inconsistent paths, missing files, and unhandled errors.
+
+Do not stop after presenting the plan if you have the tools needed to implement the project. Continue implementing the application.
+
+If the implementation is too large for one pass, prioritize a working image-upload application before optional camera support.
+
+---
+
+## 19. Coding Standards
+
+Follow these rules throughout the implementation:
+
+- Use clear names and type hints.
+- Use small, single-purpose functions.
+- Follow separation of concerns.
+- Avoid duplicated logic.
+- Avoid unnecessary global mutable state.
+- Avoid hardcoded paths and thresholds.
+- Use pathlib for filesystem paths.
+- Keep model initialization separate from UI rendering.
+- Keep Ultralytics-specific types out of the UI layer.
+- Provide useful docstrings for nontrivial functions.
+- Validate external inputs.
+- Avoid unnecessary abstractions that make a student project harder to understand.
+- Do not use placeholder implementations for core functionality.
+- Do not create fake inference results.
+- Do not claim a feature works until it has been implemented and tested.
+- Do not swallow errors silently.
+- Do not rewrite the whole project merely to add a new model adapter.
+
+---
+
+## 20. Acceptance Criteria
+
+The project is considered complete when the following are satisfied:
+
+1. The application launches using the documented command.
+2. The UI clearly handles the absence of trained model weights.
+3. A valid image can be uploaded and processed when suitable weights are configured.
+4. Detected potholes receive bounding boxes and confidence scores.
+5. Every detection receives a documented baseline severity label.
+6. The annotated image is displayed and can be downloaded.
+7. Detection counts and latency are displayed correctly.
+8. Invalid image inputs are handled safely.
+9. The inference model is not reloaded for every UI rerun.
+10. Unit tests can run without a GPU or external model download.
+11. The detector factory and adapter design support a future YOLOv11 implementation.
+12. The documentation accurately explains setup, limitations, training, and migration.
+13. No accuracy, performance, or testing results are fabricated.
+14. The implementation is understandable and demonstrable by a final-year engineering student.
+
+---
+
+## 21. Final Deliverables
+
+Produce:
+
+- A complete working source-code implementation.
+- requirements.txt.
+- Configuration files.
+- Streamlit user interface.
+- YOLOv8 inference adapter.
+- Severity classification module.
+- Image processing and annotation modules.
+- Automated unit tests.
+- Optional training script.
+- README.md.
+- Architecture documentation.
+- YOLOv11 migration documentation.
+- Exact run and test commands.
+
+At the end, provide a concise implementation report containing:
+
+1. Features implemented.
+2. Important architectural decisions.
+3. Files created or modified.
+4. Exact setup and launch commands.
+5. How to configure trained YOLOv8 weights.
+6. Test commands and actual test outcomes.
+7. Known limitations.
+8. The exact steps needed to migrate to YOLOv11 later.
+
+Start by inspecting the available project files and identifying whether suitable pothole-trained weights are present. Then implement the application systematically, validating each phase before moving to the next.
