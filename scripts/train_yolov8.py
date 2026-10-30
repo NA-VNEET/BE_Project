@@ -9,6 +9,13 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
+import matplotlib
+
+# Prevent GUI/GTK errors in headless or remote environments
+matplotlib.use("Agg")
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+
 from pathlib import Path
 from ultralytics import YOLO
 
@@ -45,11 +52,11 @@ def main() -> None:
         device=args.device if args.device != "auto" else "",
         project=args.project,
         name=args.name,
+        plots=False,  # Disable GUI plotting to prevent GLib/GTK schema errors
     )
 
     logger.info(f"Training completed successfully. Results saved to {args.project}/{args.name}")
 
-    # Suggest copying best weights
     best_weights = Path(args.project) / args.name / "weights" / "best.pt"
     if best_weights.exists():
         logger.info(f"Best weights available at: {best_weights}")

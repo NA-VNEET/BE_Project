@@ -1,49 +1,55 @@
-# System Architecture & UML Documentation
-# AI-Driven Vision-Based Pothole Detection for Improved Road Safety
+# Comprehensive System Architecture Specification
+# Project: AI-Driven Vision-Based Pothole Detection for Improved Road Safety
+# Author: Senior Software Engineer & Principal System Architect
 
 ---
 
-## 1. Executive Summary
+## 1. Architectural Vision & Core Principles
 
-The **AI-Driven Vision-Based Pothole Detection** application is engineered following enterprise software design principles and clean architecture standards. It provides real-time object detection and severity classification for road safety assessment using modular components, decoupled inference adapters, strict data validation, and a reactive Streamlit dashboard.
+The **AI-Driven Vision-Based Pothole Detection** system is engineered following enterprise software design patterns, Clean Architecture principles, and strict modularity. It is designed to bridge the gap between advanced deep learning computer vision models (Ultralytics YOLOv8/YOLOv11) and an interactive, user-friendly academic demonstration dashboard (Streamlit).
+
+### Key Architectural Tenets:
+1. **Strict Separation of Concerns (SoC)**: The User Interface layer has zero knowledge of Ultralytics tensors or internal ML structures. It communicates solely through strongly typed Pydantic application schemas (`DetectionResult`, `Detection`, `BoundingBox`).
+2. **Dependency Inversion & Open/Closed Principle**: The inference subsystem is built around an abstract base interface (`BaseDetector`), allowing new model backends (e.g., YOLOv11, TensorRT, ONNX) to be plugged in seamlessly via a Factory pattern without modifying existing business logic.
+3. **Deterministic & Testable Pipeline**: Core business services, image validation, and heuristic severity classifiers are fully unit-tested with mocked components requiring no external GPU or weight downloads.
 
 ---
 
-## 2. System Architecture Overview
-
-The system is structured into clear, decoupled layers ensuring maintainability, testability, and future extensibility (such as migrating from YOLOv8 to YOLOv11).
+## 2. High-Level System Context & Component Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                     Streamlit UI (app.py)                       │
-│    - Sidebar Configs (Confidence, IoU, Device, Image Size)      │
-│    - File Uploader / Camera Stream                              │
-│    - Side-by-Side Image Rendering & Download                    │
-│    - Interactive Metrics & Results Table                        │
-└────────────────────────────────┬────────────────────────────────┘
-                                 │ consumes / coordinates
-                                 ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                 Detection Service Layer                         │
-│             (src/services/detection_service.py)                 │
-│    - Image Validation & EXIF Correction                         │
-│    - Orchestrates Inference, Severity, & Annotation             │
-│    - Performance Latency Tracking                               │
-└──────────────┬──────────────────────────────────┬───────────────┘
-               │                                  │
-               ▼                                  ▼
-┌──────────────────────────────┐  ┌───────────────────────────────┐
-│     Detection Subsystem      │  │      Processing Subsystem     │
-│  - BaseDetector (ABC)        │  │  - ImageProcessor (PIL/CV2)   │
-│  - UltralyticsDetector (YOLO)│  │  - SeverityClassifier (Heuri) │
-│  - DetectorFactory           │  │  - AnnotationEngine (Colors)  │
-│  - Pydantic Schemas          │  │  - MetricsService             │
-└──────────────────────────────┘  └───────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────┐
+│                        PRESENTATION TIER (Streamlit)                   │
+│  - Reactive Dashboard (app.py)                                         │
+│  - Sidebar Config Panel (Confidence, IoU, Device, Image Size)          │
+│  - File Uploader & Session State Manager                               │
+│  - Side-by-Side Image Comparison & Download Center                     │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │ consumes / commands
+                                    ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│                    BUSINESS ORCHESTRATION TIER                         │
+│  - DetectionService (src/services/detection_service.py)                │
+│    • Coordinates Validation -> Inference -> Severity -> Annotation     │
+│  - MetricsService (src/services/metrics_service.py)                    │
+│    • Computes Summary Metrics, Confidence, & Tabular Data              │
+└───────────┬────────────────────────────────────────┬───────────────────┘
+            │                                        │
+            ▼                                        ▼
+┌──────────────────────────┐            ┌──────────────────────────┐
+│   INFERENCE SUBSYSTEM    │            │ PROCESSING & ANNOTATION  │
+│  - BaseDetector (ABC)    │            │  - ImageProcessor        │
+│  - UltralyticsDetector   │            │    (EXIF, RGB/BGR, Size) │
+│  - DetectorFactory       │            │  - SeverityClassifier    │
+│  - Pydantic Schemas      │            │    (Area-Ratio Heuristic)│
+│    (Detection, BBox)     │            │  - AnnotationEngine      │
+│                          │            │    (OpenCV Drawing)      │
+└──────────────────────────┘            └──────────────────────────┘
 ```
 
 ---
 
-## 3. High-Level Component Interaction (Sequence Diagram)
+## 3. Data Flow & Sequence Diagram
 
 ```mermaid
 sequenceDiagram
@@ -60,22 +66,24 @@ sequenceDiagram
     UI->>Service: process_image_bytes(image_bytes, config)
     
     Service->>Processor: validate_and_load_image(image_bytes)
-    Processor-->>Service: PIL Image (RGB, EXIF corrected)
+    Processor->>Processor: EXIF Orientation Transpose & RGB Conversion
+    Processor-->>Service: Validated NumPy RGB Array
     
-    Service->>Detector: detect(image_np)
-    Detector->>Detector: Run YOLOv8 Inference
-    Detector-->>Service: List[Detection] (Raw BBoxes & Confidences)
+    Service->>Detector: detect(image_np, conf, iou, imgsz)
+    Detector->>Detector: Run YOLOv8 Inference Forward Pass
+    Detector-->>Service: Raw DetectionResult (BBoxes & Confidences)
     
-    loop For each Detection
-        Service->>Severity: classify(box, image_width, image_height)
+    loop For each Detected Pothole
+        Service->>Severity: classify(normalized_area)
         Severity-->>Service: Severity Label (LOW / MEDIUM / HIGH)
     end
     
     Service->>Annotator: annotate_image(image, detections)
-    Annotator-->>Service: Annotated NumPy Image
+    Annotator->>Annotator: Draw Color-Coded BBoxes & Labels
+    Annotator-->>Service: Annotated NumPy RGB Array
     
-    Service-->>UI: InferenceResult (Detections, Annotated Image, Metrics)
-    UI->>User: Display Side-by-Side Images, Stats, & Download Button
+    Service-->>UI: InferenceResult (Original, Annotated, Detections, Latency)
+    UI->>User: Render Side-by-Side Images, Stats, & Download Button
 ```
 
 ---
@@ -86,29 +94,33 @@ sequenceDiagram
 classDiagram
     class BaseDetector {
         <<interface>>
-        +load_model() void
-        +detect(image: np.ndarray) DetectionResult
-        +get_metadata() dict
+        +load() void
+        +detect(image: np.ndarray, conf: float, iou: float, imgsz: int) DetectionResult
         +is_loaded() bool
+        +model_name() str
+        +device() str
+        +weights_path() Path
     }
 
     class UltralyticsDetector {
-        -model_path: Path
-        -confidence_threshold: float
-        -iou_threshold: float
-        -image_size: int
-        -device: str
-        -model: Any
-        +load_model() void
-        +detect(image: np.ndarray) DetectionResult
-        +get_metadata() dict
+        -_weights_path: Path
+        -_device: str
+        -_conf: float
+        -_iou: float
+        -_imgsz: int
+        -_model: Any
+        +load() void
+        +detect(image: np.ndarray, conf: float, iou: float, imgsz: int) DetectionResult
+        +is_loaded() bool
+        +model_name() str
+        +device() str
+        +weights_path() Path
     }
 
     class DetectorFactory {
         <<factory>>
         +_REGISTRY: dict
-        +register(name: str, cls: type) void
-        +create_detector(backend: str, config: dict) BaseDetector
+        +create_detector(backend: str, weights_path: Path, device: str) BaseDetector
     }
 
     class BoundingBox {
@@ -116,17 +128,18 @@ classDiagram
         +y1: float
         +x2: float
         +y2: float
-        +width() float
-        +height() float
-        +area() float
+        +width: float
+        +height: float
+        +area: float
+        +clamp(w: float, h: float) BoundingBox
     }
 
     class NormalizedBoundingBox {
-        +x1_norm: float
-        +y1_norm: float
-        +x2_norm: float
-        +y2_norm: float
-        +normalized_area: float
+        +x1: float
+        +y1: float
+        +x2: float
+        +y2: float
+        +area: float
     }
 
     class Detection {
@@ -140,21 +153,27 @@ classDiagram
 
     class DetectionResult {
         +detections: List[Detection]
+        +image_width: int
+        +image_height: int
         +inference_time_ms: float
         +model_name: str
         +device: str
+        +count: int
+        +severity_counts() dict
+        +average_confidence() float
     }
 
     class SeverityClassifier {
         -low_threshold: float
         -medium_threshold: float
         +classify(normalized_area: float) str
+        +assign(detection: Detection) Detection
     }
 
     class ImageProcessor {
-        +load_image_from_bytes(data: bytes) PIL.Image
-        +pil_to_numpy_rgb(img: PIL.Image) np.ndarray
         +validate_image_bytes(data: bytes) void
+        +load_image_from_bytes(data: bytes) np.ndarray
+        +pil_to_numpy_rgb(img: PIL.Image) np.ndarray
     }
 
     class AnnotationEngine {
@@ -162,9 +181,11 @@ classDiagram
     }
 
     class DetectionService {
+        -config: AppConfig
         -detector: BaseDetector
         -severity_classifier: SeverityClassifier
-        +process_image(image_bytes: bytes) InferenceResult
+        +initialize_detector() void
+        +process_image_bytes(data: bytes) InferenceResult
     }
 
     BaseDetector <|.. UltralyticsDetector : implements
@@ -180,55 +201,44 @@ classDiagram
 
 ---
 
-## 5. Directory & Package Structure
+## 5. Subsystem Component Breakdown
 
-```
-pothole-detection/
-├── app.py                      # Streamlit dashboard entry point
-├── requirements.txt            # Python dependencies
-├── README.md                   # User guide and setup instructions
-├── pytest.ini                  # Pytest configuration
-├── config/
-│   ├── config.yaml             # Runtime thresholds and model settings
-│   └── model_config.py         # Pydantic configuration loader
-├── models/
-│   ├── README.md               # Instructions for model weights
-│   └── .gitkeep
-├── src/
-│   ├── __init__.py
-│   ├── detection/              # Detection subsystem
-│   │   ├── __init__.py
-│   │   ├── base_detector.py    # Abstract detector interface
-│   │   ├── ultralytics_detector.py # YOLOv8 adapter
-│   │   ├── detector_factory.py # Factory pattern registry
-│   │   └── schemas.py          # Pydantic data models & bounding boxes
-│   ├── severity/               # Severity classification
-│   │   ├── __init__.py
-│   │   └── severity_classifier.py # Area-ratio heuristic classifier
-│   ├── processing/             # Image handling and drawing
-│   │   ├── __init__.py
-│   │   ├── image_processor.py  # EXIF correction, loading, validation
-│   │   └── annotation.py       # Bounding box & label rendering
-│   ├── services/               # Business logic orchestration
-│   │   ├── __init__.py
-│   │   ├── detection_service.py # Core pipeline coordinator
-│   │   └── metrics_service.py  # Summary stats & results table generator
-│   └── utils/                  # Utilities
-│       ├── __init__.py
-│       ├── image_utils.py      # Image format conversions
-│       └── logging_config.py   # Structured logging
-├── tests/                      # Automated unit and integration tests
-├── outputs/                    # Generated downloads
-└── docs/
-    └── architecture.md         # This architecture document
-```
+### A. Presentation Tier (`app.py`)
+- **Framework**: Streamlit 1.50+
+- **Responsibilities**: Renders the responsive academic dashboard. Manages session state to prevent reloading models on every user interaction or slider adjustment.
+- **UI Components**: Sidebar controls (confidence slider, IoU slider, device selection), file uploader (supports JPG, PNG, WEBP), side-by-side image display, summary metric cards, interactive results dataframe, and download button.
+
+### B. Business Services Tier (`src/services/`)
+- **`DetectionService`**: Acts as the single entry point coordinating the end-to-end inference transaction. Implements lazy singleton model loading so weights are loaded into memory once and reused across requests.
+- **`MetricsService`**: Aggregates statistical indicators (total potholes, severity distribution counts, average confidence, inference latency) and transforms detection records into structured tabular dictionaries for the UI.
+
+### C. Inference Subsystem (`src/detection/`)
+- **`BaseDetector`**: Abstract Base Class (`ABC`) defining the contract for all object detection backends.
+- **`UltralyticsDetector`**: Concrete adapter implementing YOLOv8 via Ultralytics. Handles tensor slicing, confidence filtering, non-max suppression (IoU), and normalization.
+- **`DetectorFactory`**: Dynamic registry allowing backends to be instantiated from YAML configuration strings (`model.backend: yolov8`).
+
+### D. Severity Classification Tier (`src/severity/`)
+- **`SeverityClassifier`**: Implements a scientifically documented apparent-area heuristic:
+  $$\text{Normalized Area} = \frac{\text{Bounding Box Area}}{\text{Image Area}}$$
+  - **LOW**: $\text{Normalized Area} < 0.01$ (Green)
+  - **MEDIUM**: $0.01 \le \text{Normalized Area} < 0.04$ (Orange/Yellow)
+  - **HIGH**: $\text{Normalized Area} \ge 0.04$ (Red)
+
+### E. Processing & Annotation Subsystem (`src/processing/`)
+- **`ImageProcessor`**: Handles robust decoding, EXIF orientation correction (preventing rotated mobile uploads), RGBA/Grayscale conversion to RGB, and dimension safety checks ($2 \times 2$ up to $16000 \times 16000$ pixels).
+- **`AnnotationEngine`**: Renders bounding boxes and label cards using OpenCV with dynamic text scaling and clamping to prevent out-of-bounds drawing.
 
 ---
 
-## 6. Future Model Migration (YOLOv8 to YOLOv11)
+## 6. Future Extensibility & YOLOv11 Migration Strategy
 
-To upgrade the inference engine to YOLOv11 without altering UI or core business logic:
-1. Implement `Yolov11Detector` in `src/detection/yolov11_detector.py` inheriting from `BaseDetector`.
-2. Register the new class in `DetectorFactory` (`src/detection/detector_factory.py`).
-3. Update `config/config.yaml` setting `model.backend: yolov11` and `model.path: models/best_v11.pt`.
-4. Run the automated test suite (`pytest`) to verify output schema compliance.
+Migrating to **YOLOv11** requires zero modifications to the UI or business services:
+1. Implement `Yolov11Detector` inheriting from `BaseDetector` (`src/detection/yolov11_detector.py`).
+2. Register the backend in `DetectorFactory`.
+3. Update `config/config.yaml`:
+   ```yaml
+   model:
+     backend: yolov11
+     path: models/best_v11.pt
+   ```
+4. Run the automated test suite (`pytest`) to guarantee contract compliance.

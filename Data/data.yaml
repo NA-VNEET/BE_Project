@@ -1,0 +1,6 @@
+train: /home/navneet/Desktop/Pothole_project_claude/Data/train
+val: /home/navneet/Desktop/Pothole_project_claude/Data/valid
+test: /home/navneet/Desktop/Pothole_project_claude/Data/test
+nc: 1
+names:
+- pothole
