@@ -21,6 +21,7 @@ from PIL import Image
 from config.model_config import get_config
 from src.utils.logging_config import setup_logging
 from src.services.detection_service import DetectionService
+from src.services.video_service import VideoService, VideoProcessingResult
 from src.services.metrics_service import build_detection_table, build_summary_metrics
 from src.utils.image_utils import numpy_to_bytes
 from src.processing.image_processor import ImageValidationError
@@ -218,21 +219,118 @@ def render_camera_mode(service: DetectionService, settings: dict) -> None:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Video mode
+# ─────────────────────────────────────────────────────────────────────────────
+def render_video_section(service: DetectionService, settings: dict) -> None:
+    st.subheader("🎬 Video Pothole Detection")
+    st.markdown(
+        "Upload a road video (`.mp4`, `.avi`, `.mov`, `.mkv`) to detect potholes across frames. "
+        "Adjust frame skipping to speed up processing for longer videos."
+    )
+
+    uploaded_video = st.file_uploader(
+        "Upload a road video",
+        type=["mp4", "avi", "mov", "mkv"],
+        accept_multiple_files=False,
+        help="Supported formats: MP4, AVI, MOV, MKV.",
+    )
+
+    frame_skip = st.slider(
+        "Frame sampling (Skip interval)",
+        min_value=1,
+        max_value=10,
+        value=1,
+        help="1 = process every frame. Higher values skip frames to process faster.",
+    )
+
+    if uploaded_video is not None:
+        video_bytes = uploaded_video.read()
+        st.video(video_bytes)
+
+        if st.button("🚀 Process Video", type="primary", disabled=not service.is_ready):
+            if not service.is_ready:
+                st.warning("Model weights are not configured.")
+                return
+
+            video_service = VideoService(service)
+            progress_bar = st.progress(0, text="Initializing video processing...")
+
+            def progress_cb(current: int, total: int) -> None:
+                pct = min(1.0, current / max(1, total))
+                progress_bar.progress(pct, text=f"Processing frame {current}/{total}...")
+
+            with st.spinner("Running video pothole detection..."):
+                try:
+                    result = video_service.process_video_bytes(
+                        video_bytes=video_bytes,
+                        confidence_threshold=settings["conf_threshold"],
+                        iou_threshold=settings["iou_threshold"],
+                        image_size=settings["image_size"],
+                        frame_skip=frame_skip,
+                        progress_callback=progress_cb,
+                    )
+                    progress_bar.progress(1.0, text="Video processing complete!")
+                    st.session_state["last_video_result"] = result
+                except Exception as exc:
+                    st.error(f"Video processing failed: {exc}")
+                    logger.error("Video processing error", exc_info=True)
+                    st.session_state.pop("last_video_result", None)
+
+        if "last_video_result" in st.session_state:
+            res: VideoProcessingResult = st.session_state["last_video_result"]
+            st.divider()
+            st.subheader("📊 Video Detection Results")
+
+            cols = st.columns(6)
+            cols[0].metric("Total Frames", res.total_frames)
+            cols[1].metric("Processed", res.processed_frames)
+            cols[2].metric("Potholes", res.total_potholes)
+            cols[3].metric("Low", res.severity_counts.get("LOW", 0))
+            cols[4].metric("Med/High", res.severity_counts.get("MEDIUM", 0) + res.severity_counts.get("HIGH", 0))
+            cols[5].metric("Processing FPS", f"{res.processing_fps:.1f}")
+
+            st.caption(
+                f"Time elapsed: **{res.processing_time_sec}s** | "
+                f"Avg Confidence: **{f'{res.average_confidence:.2f}' if res.average_confidence else 'N/A'}** | "
+                f"Severity breakdown: LOW (`{res.severity_counts.get('LOW', 0)}`), "
+                f"MEDIUM (`{res.severity_counts.get('MEDIUM', 0)}`), "
+                f"HIGH (`{res.severity_counts.get('HIGH', 0)}`)"
+            )
+
+            st.subheader("Annotated Output Video")
+            if Path(res.output_path).exists():
+                with open(res.output_path, "rb") as f:
+                    v_bytes = f.read()
+                st.video(v_bytes)
+
+                st.download_button(
+                    label="⬇️ Download annotated video",
+                    data=v_bytes,
+                    file_name="pothole_detected_output.mp4",
+                    mime="video/mp4",
+                )
+
+            if st.button("🗑️ Clear Video Results"):
+                st.session_state.pop("last_video_result", None)
+                st.rerun()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Application entry
 # ─────────────────────────────────────────────────────────────────────────────
 def main() -> None:
     # Header
     st.title("🚧 AI-Driven Pothole Detection")
     st.markdown(
-        "Upload a road image to detect potholes using **YOLOv8**. "
+        "Upload a road image or video to detect potholes using **YOLOv8**. "
         "Each detection is annotated with its bounding box, confidence score, and severity level."
     )
 
     service = get_service()
     settings = render_sidebar(service)
 
-    # Tabs: Image Upload | Camera
-    tab_upload, tab_camera = st.tabs(["📁 Image Upload", "📷 Camera"])
+    # Tabs: Image Upload | Camera | Video Upload
+    tab_upload, tab_camera, tab_video = st.tabs(["📁 Image Upload", "📷 Camera", "🎬 Video Upload"])
 
     with tab_upload:
         # Detect button triggers inference; results stored in session state
@@ -314,6 +412,12 @@ def main() -> None:
             render_camera_mode(service, settings)
         else:
             st.warning("Configure model weights to enable camera mode.")
+
+    with tab_video:
+        if service.is_ready:
+            render_video_section(service, settings)
+        else:
+            st.warning("Configure model weights to enable video processing.")
 
 
 if __name__ == "__main__":
