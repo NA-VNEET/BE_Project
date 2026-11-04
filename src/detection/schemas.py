@@ -58,6 +58,8 @@ class Detection(BaseModel):
     bbox: BoundingBox
     normalized_bbox: NormalizedBoundingBox
     severity: str = "UNKNOWN"  # LOW | MEDIUM | HIGH | UNKNOWN
+    depth_cm: Optional[float] = None
+    depth_relative: Optional[float] = None
 
 
 class DetectionResult(BaseModel):

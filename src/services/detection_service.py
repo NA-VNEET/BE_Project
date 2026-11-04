@@ -21,6 +21,7 @@ from src.processing.image_processor import (
     validate_image_bytes,
 )
 from src.severity.severity_classifier import SeverityClassifier
+from src.services.depth_service import DepthService
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ class DetectionService:
         self.config = config or get_config()
         self._detector: BaseDetector | None = None
         self._severity_classifier = SeverityClassifier.from_config(self.config.severity)
+        self._depth_service = DepthService()
         self._model_load_error: str | None = None
 
     # ------------------------------------------------------------------ #
@@ -145,6 +147,9 @@ class DetectionService:
             update={"detections": [self._severity_classifier.assign(d) for d in raw_result.detections]}
         )
 
+        # 4.5. Estimate depth for each detection
+        self._depth_service.estimate_depths(rgb_image, with_severity.detections)
+
         # 5. Annotate
         annotated = annotate_image(
             image_rgb=rgb_image,
@@ -189,6 +194,7 @@ class DetectionService:
         with_severity = raw_result.model_copy(
             update={"detections": [self._severity_classifier.assign(d) for d in raw_result.detections]}
         )
+        self._depth_service.estimate_depths(rgb_image, with_severity.detections)
         annotated = annotate_image(
             image_rgb=rgb_image,
             result=with_severity,

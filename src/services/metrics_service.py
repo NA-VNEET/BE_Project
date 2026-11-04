@@ -12,6 +12,7 @@ def build_detection_table(result: DetectionResult) -> List[dict]:
 
     for i, det in enumerate(result.detections, start=1):
         area_pct = det.normalized_bbox.area * 100
+        depth_str = f"{det.depth_cm:.1f} cm" if det.depth_cm is not None else "N/A"
         rows.append({
             "#": i,
             "Class": det.class_name,
@@ -22,6 +23,7 @@ def build_detection_table(result: DetectionResult) -> List[dict]:
             "Y2": int(det.bbox.y2),
             "Area %": f"{area_pct:.2f}%",
             "Severity": det.severity,
+            "Est. Depth": depth_str,
         })
     return rows
 

@@ -61,7 +61,8 @@ def annotate_image(
 
         cv2.rectangle(bgr, (x1, y1), (x2, y2), color, box_thickness)
 
-        label = f"{det.class_name} {det.confidence:.0%} [{det.severity}]"
+        depth_str = f" | {det.depth_cm:.1f}cm" if det.depth_cm is not None else ""
+        label = f"{det.class_name} {det.confidence:.0%} [{det.severity}]{depth_str}"
         (tw, th), baseline = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, font_scale, font_thickness)
 
         # Place label above box; clamp to image top
