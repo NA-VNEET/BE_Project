@@ -140,4 +140,4 @@ PYTHONPATH=. pytest
 Developed as an academic final-year engineering project for AI-driven road safety enhancement and architectural comparative analysis.
 
 ## frame extraction 
-frame extraction files are in scripts/programs/
+frame extraction files are in scripts/program/
