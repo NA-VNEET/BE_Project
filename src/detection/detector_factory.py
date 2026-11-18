@@ -43,7 +43,7 @@ def _auto_import(key: str) -> None:
     if key == "yolov8":
         from src.detection.ultralytics_detector import UltralyticsDetector
         _REGISTRY["yolov8"] = UltralyticsDetector
-    # Future backends registered here:
-    # elif key == "yolov11":
-    #     from src.detection.yolov11_detector import YOLOv11Detector
-    #     _REGISTRY["yolov11"] = YOLOv11Detector
+    elif key in ("deformable_detr", "detr"):
+        from src.detection.deformable_detr_detector import DeformableDetrDetector
+        _REGISTRY["deformable_detr"] = DeformableDetrDetector
+        _REGISTRY["detr"] = DeformableDetrDetector

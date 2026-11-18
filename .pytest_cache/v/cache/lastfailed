@@ -1,0 +1,4 @@
+{
+  "tests/test_severity_classifier.py::test_severity_classifier_invalid_input": true,
+  "tests/test_validation.py::test_validate_unsupported_format": true
+}

@@ -1,0 +1,973 @@
+PROJECT: Comparative Analysis of YOLOv8 and Vision Transformer-Based Object Detection for Pothole Detection and Severity Classification
+1. YOUR ROLE
+
+Act as a senior computer vision researcher, deep learning engineer, PyTorch developer, machine learning architect, and experimental research engineer.
+
+Your task is to extend my existing academic final-year engineering project:
+
+"AI-Driven Vision-Based Pothole Detection for Improved Road Safety"
+
+The objective is to conduct a complete experimental comparison between:
+
+YOLOv8 – CNN-based object detection architecture.
+Deformable DETR – Transformer-based object detection architecture.
+
+You must implement the training pipelines, validation procedures, testing framework, evaluation metrics, visualization tools, and comparative analysis.
+
+This is not simply a model implementation task.
+
+The objective is to determine experimentally which architecture performs better for pothole detection under the same dataset conditions.
+
+Do not fabricate accuracy, precision, recall, mAP, FPS, inference latency, or any other experimental results.
+
+All results must come from actual model training and evaluation.
+
+2. PRIMARY OBJECTIVES
+
+Build a reproducible experimental framework that:
+
+Trains YOLOv8 on a pothole detection dataset.
+Trains Deformable DETR on the same dataset.
+Evaluates both models on identical test images.
+Compares their detection performance.
+Compares inference speed and computational requirements.
+Compares their ability to detect small, medium, and large potholes.
+Generates visual comparisons of their predictions.
+Evaluates the severity classification module independently.
+Generates publication-quality graphs and tables.
+Produces a comprehensive comparative research report.
+
+The final system should allow both models to be used independently through a common detection interface.
+
+3. IMPORTANT ARCHITECTURAL DECISION
+
+Use the following models:
+
+Model A: YOLOv8
+
+Use:
+
+Ultralytics YOLOv8.
+A pretrained YOLOv8 checkpoint as the initialization model.
+Fine-tuning on the pothole dataset.
+Custom pothole detection weights saved after training.
+Model B: Deformable DETR
+
+Use:
+
+Deformable DETR.
+PyTorch.
+Hugging Face Transformers or the official implementation, depending on compatibility and reproducibility.
+A pretrained Deformable DETR checkpoint as initialization, if suitable.
+Fine-tuning on the same pothole dataset.
+
+IMPORTANT:
+
+Do not use a generic image classification ViT model and call it an object detector.
+
+The transformer architecture must predict:
+
+Object classes.
+Bounding-box coordinates.
+Confidence scores.
+
+Use an actual transformer-based object detection architecture.
+
+Do not assume that pretrained COCO checkpoints already recognize potholes.
+
+Both models must be fine-tuned on pothole-specific annotations.
+
+4. FIRST PHASE: INSPECT THE EXISTING PROJECT
+
+Before writing or modifying code:
+
+Inspect the complete repository.
+Identify the current directory structure.
+Identify existing model implementations.
+Identify available datasets.
+Identify existing YOLOv8 weights.
+Identify the dataset annotation format.
+Identify existing configuration files.
+Identify installed Python and PyTorch versions.
+Check CUDA availability.
+Identify the available GPU and memory.
+
+Generate an initial inspection report.
+
+Do not overwrite existing work unnecessarily.
+
+If an existing YOLOv8 implementation is available, reuse it where appropriate.
+
+If trained YOLOv8 weights already exist, determine whether they can be used for evaluation or whether retraining is necessary.
+
+If no suitable pothole dataset exists, stop the training phase and clearly explain what dataset is required.
+
+Do not invent or generate fake training data.
+
+5. DATASET REQUIREMENTS
+
+Use the same pothole dataset for both architectures.
+
+The preferred dataset format is YOLO object detection format.
+
+Expected structure:
+
+pothole_dataset/ | |-- images/ | |-- train/ | |-- val/ | |-- test/ | |-- labels/ | |-- train/ | |-- val/ | |-- test/ | |-- data.yaml
+
+Example data.yaml:
+
+path: /path/to/pothole_dataset
+
+train: images/train val: images/val test: images/test
+
+names: 0: pothole
+
+Both models must use exactly the same:
+
+Training images.
+Validation images.
+Test images.
+Class definitions.
+Train/validation/test split.
+
+Implement dataset validation.
+
+Check:
+
+Missing annotation files.
+Invalid bounding boxes.
+Incorrect class IDs.
+Empty labels.
+Missing images.
+Duplicate images.
+Invalid image dimensions.
+Bounding boxes outside image boundaries.
+
+Convert YOLO annotations into the annotation format required by Deformable DETR.
+
+For DETR, use normalized bounding boxes in the format expected by the chosen implementation.
+
+Do not modify the original dataset.
+
+Create a separate converted dataset or conversion pipeline.
+
+Prevent data leakage.
+
+If the dataset contains multiple images from the same video or road location, group them appropriately before splitting.
+
+If an existing train/validation/test split is provided, preserve it unless there is a documented reason not to.
+
+Generate a dataset statistics report containing:
+
+Total number of images.
+Number of training images.
+Number of validation images.
+Number of testing images.
+Number of pothole instances.
+Distribution of bounding-box sizes.
+Distribution of image dimensions.
+Number of images without potholes.
+
+Save the report in:
+
+results/dataset_statistics.json
+
+Also generate a dataset distribution chart.
+
+6. HARDWARE AND ENVIRONMENT CHECK
+
+Before training, create a hardware inspection utility.
+
+It should report:
+
+Python version.
+PyTorch version.
+Ultralytics version.
+Transformers version.
+CUDA availability.
+GPU name.
+GPU memory.
+CPU information.
+Available system memory.
+
+Support:
+
+CPU training where technically feasible.
+CUDA training when available.
+Automatic device selection.
+Mixed precision training when supported.
+
+Do not assume GPU availability.
+
+If hardware is insufficient for Deformable DETR, recommend a smaller configuration or reduced batch size.
+
+Do not silently change the model architecture.
+
+Document any hardware-related changes to the experiment.
+
+Save the environment report to:
+
+results/environment_report.json
+
+7. YOLOv8 TRAINING PIPELINE
+
+Create:
+
+scripts/train_yolov8.py
+
+Training should support configurable parameters:
+
+Base model.
+Dataset YAML.
+Epochs.
+Image size.
+Batch size.
+Learning rate.
+Optimizer.
+Device.
+Number of workers.
+Early stopping patience.
+Random seed.
+
+Example:
+
+python scripts/train_yolov8.py
+--model yolov8n.pt
+--data dataset/data.yaml
+--epochs 100
+--imgsz 640
+--batch 16
+--device 0
+
+Use an appropriate pretrained YOLOv8 model.
+
+Save:
+
+Best checkpoint.
+Last checkpoint.
+Training logs.
+Training curves.
+Validation results.
+Configuration.
+Model metadata.
+
+Output directory:
+
+runs/yolov8_pothole/
+
+Record:
+
+Training duration.
+Model loading duration.
+Number of parameters.
+Model file size.
+GPU memory usage where available.
+
+Use a fixed random seed.
+
+Keep the training configuration reproducible.
+
+Do not claim that the model is trained successfully unless training actually completes.
+
+8. DEFORMABLE DETR TRAINING PIPELINE
+
+Create:
+
+scripts/train_deformable_detr.py
+
+Implement a proper fine-tuning pipeline for Deformable DETR.
+
+Use a pretrained object detection checkpoint as initialization only if its architecture, preprocessing, and label configuration are verified.
+
+Configure:
+
+Number of classes.
+Backbone.
+Transformer hidden dimension.
+Number of encoder layers.
+Number of decoder layers.
+Number of object queries.
+Learning rate.
+Backbone learning rate.
+Weight decay.
+Batch size.
+Number of epochs.
+Image resizing.
+Augmentation.
+Gradient accumulation.
+Mixed precision.
+Device.
+Random seed.
+
+Use a suitable learning-rate schedule.
+
+Use the same dataset split as YOLOv8.
+
+Implement:
+
+Dataset loader.
+Annotation conversion.
+Image preprocessing.
+Data augmentation.
+Training loop.
+Validation loop.
+Checkpoint saving.
+Loss tracking.
+Early stopping where appropriate.
+
+Save:
+
+Best model checkpoint.
+Last checkpoint.
+Training configuration.
+Training logs.
+Loss curves.
+Validation metrics.
+Model metadata.
+
+Output directory:
+
+runs/deformable_detr_pothole/
+
+The training process must be resumable from a saved checkpoint.
+
+Do not replace Deformable DETR with ordinary ViT classification.
+
+Do not report successful training if the process has only initialized the model.
+
+9. FAIR EXPERIMENTAL CONDITIONS
+
+This section is extremely important.
+
+The comparison must be scientifically fair.
+
+Both models must use:
+
+The same dataset.
+The same training split.
+The same validation split.
+The same test split.
+The same pothole class definition.
+The same evaluation images.
+The same confidence threshold selection procedure.
+The same hardware for inference benchmarking.
+The same image resolution where practical.
+
+Document any unavoidable differences.
+
+Do not artificially favor one architecture.
+
+For training, use architecture-appropriate hyperparameters rather than forcing identical learning rates or optimizers.
+
+For inference benchmarking, measure both models under:
+
+The same hardware.
+The same test images.
+The same batch size.
+Clearly documented precision settings.
+Clearly documented preprocessing conditions.
+
+Use the same post-processing and matching criteria for evaluation wherever possible.
+
+Because DETR and YOLO use different post-processing approaches, document any architecture-specific behavior.
+
+10. MODEL EVALUATION
+
+Create a shared evaluation module.
+
+Suggested structure:
+
+src/ | |-- evaluation/ | |-- evaluator.py | |-- metrics.py | |-- coco_evaluator.py | |-- benchmark.py | |-- visualizer.py | |-- comparison.py
+
+Evaluate both models on the untouched test dataset.
+
+Calculate:
+
+Object detection metrics
+Precision.
+Recall.
+F1-score.
+mAP@0.5.
+mAP@0.5:0.95.
+Average IoU.
+False positive count.
+False negative count.
+True positive count.
+
+Use a consistent IoU-based matching methodology.
+
+For standard object detection evaluation, use an established COCO-style evaluator where possible.
+
+Document:
+
+IoU thresholds.
+Confidence threshold.
+Matching policy.
+Class mapping.
+Handling of images without ground-truth potholes.
+
+Do not confuse confidence scores with accuracy.
+
+Do not calculate accuracy as the average confidence of detections.
+
+11. SMALL, MEDIUM AND LARGE POTHOLE ANALYSIS
+
+Pothole size is especially important for road safety.
+
+Implement an additional analysis based on ground-truth bounding-box area.
+
+For example:
+
+Small: normalized area < 0.01
+
+Medium: 0.01 <= normalized area < 0.04
+
+Large: normalized area >= 0.04
+
+These are experimental size categories, not engineering severity standards.
+
+Calculate detection recall separately for:
+
+Small potholes.
+Medium potholes.
+Large potholes.
+
+Compare YOLOv8 and Deformable DETR.
+
+Generate a graph showing recall by pothole size category.
+
+This analysis is important because a model may achieve good overall mAP while missing smaller potholes.
+
+Use ground-truth size categories rather than each model's predicted box size for the primary comparison.
+
+12. INFERENCE SPEED AND PERFORMANCE BENCHMARKING
+
+Create:
+
+scripts/benchmark_models.py
+
+Measure:
+
+Model loading time.
+Preprocessing time.
+Forward inference time.
+Post-processing time.
+Total per-image latency.
+Average latency.
+Median latency.
+95th percentile latency.
+Throughput in images per second.
+Peak GPU memory where measurable.
+CPU memory usage where measurable.
+
+Use warm-up iterations.
+
+Run multiple benchmark iterations.
+
+Use appropriate CUDA synchronization when measuring GPU execution time.
+
+Separate model initialization from inference timing.
+
+Report both:
+
+Batch size 1 latency.
+Batched throughput, where supported.
+
+For real-time evaluation:
+
+FPS = 1000 / average latency in milliseconds
+
+Clearly label this as estimated single-image processing FPS, not necessarily end-to-end webcam FPS.
+
+Measure actual end-to-end camera FPS separately if camera mode is implemented.
+
+Do not invent benchmark results.
+
+Save:
+
+results/performance_comparison.csv
+
+13. SEVERITY CLASSIFICATION EVALUATION
+
+The existing application uses bounding-box area to estimate severity.
+
+Retain the same severity classification module for both detectors.
+
+Use identical severity thresholds.
+
+Example:
+
+LOW: normalized area < 0.01
+
+MEDIUM: normalized area >= 0.01 and < 0.04
+
+HIGH: normalized area >= 0.04
+
+However, clearly document:
+
+This is an apparent-size heuristic, not a physically calibrated assessment of pothole depth, volume, or actual road hazard severity.
+
+Evaluate detection performance separately from severity performance.
+
+If the dataset contains ground-truth severity annotations:
+
+Calculate severity precision.
+Calculate severity recall.
+Calculate severity F1-score.
+Generate a confusion matrix.
+
+If ground-truth severity annotations are unavailable:
+
+Do not report severity classification accuracy.
+Report only predicted severity distributions.
+Explain that this does not establish severity classification correctness.
+
+Use identical severity classification logic for both detectors.
+
+14. VISUAL COMPARISON
+
+Create a visualization system.
+
+For every selected test image, generate:
+
+Original image.
+YOLOv8 prediction.
+Deformable DETR prediction.
+Ground-truth annotation.
+
+Use consistent colors.
+
+Suggested layout:
+
+| Original | Ground Truth | | YOLOv8 Prediction | Deformable DETR Prediction |
+
+Display:
+
+Bounding boxes.
+Confidence percentages.
+Class names.
+Severity labels.
+
+Generate examples of:
+
+Both models correctly detecting potholes.
+YOLO detecting potholes missed by DETR.
+DETR detecting potholes missed by YOLO.
+Both models missing potholes.
+False positive detections.
+Small pothole detection comparisons.
+
+Do not cherry-pick examples without explaining the selection criteria.
+
+Save images to:
+
+results/visual_comparisons/
+
+15. STATISTICAL COMPARISON
+
+Where practical, compare performance using paired statistical analysis because both models are evaluated on the same test images.
+
+Consider:
+
+Per-image recall.
+Per-image precision.
+Per-image detection counts.
+Per-image inference latency.
+
+Use a suitable paired bootstrap confidence interval or other justified statistical method.
+
+Report:
+
+Mean performance.
+Variability.
+Confidence intervals where appropriate.
+
+Do not claim statistical significance without an appropriate statistical test.
+
+Clearly distinguish descriptive comparisons from statistically supported conclusions.
+
+16. GRAPHS AND TABLES
+
+Automatically generate publication-quality charts.
+
+Required graphs:
+
+YOLOv8 vs Deformable DETR mAP comparison.
+Precision comparison.
+Recall comparison.
+F1-score comparison.
+Inference latency comparison.
+FPS comparison.
+Model size comparison.
+Training time comparison.
+Small/medium/large pothole recall.
+Training and validation loss curves.
+Confusion matrix, if appropriate.
+GPU memory comparison.
+
+Use:
+
+Matplotlib.
+Seaborn.
+Pandas.
+
+Save graphs in:
+
+results/graphs/
+
+Save numerical results in CSV and JSON formats.
+
+Generate a consolidated comparison table:
+
+Metric	YOLOv8	Deformable DETR
+Precision	Measured	Measured
+Recall	Measured	Measured
+F1-score	Measured	Measured
+mAP@0.5	Measured	Measured
+mAP@0.5:0.95	Measured	Measured
+Average latency	Measured	Measured
+Median latency	Measured	Measured
+FPS	Measured	Measured
+Model size	Measured	Measured
+Training time	Measured	Measured
+Parameters	Measured	Measured
+
+Never insert fabricated numbers.
+
+If a model has not been trained or evaluated, display NOT AVAILABLE.
+
+17. STREAMLIT DASHBOARD INTEGRATION
+
+Retain the existing Streamlit dashboard.
+
+Extend it to support model selection:
+
+YOLOv8
+Deformable DETR
+
+Allow the user to:
+
+Upload a road image.
+Select the detection model.
+Adjust confidence thresholds.
+Run detection.
+View original and annotated images.
+View severity classification.
+Compare both models on the same image.
+Download annotated results.
+
+Add a separate experimental comparison page.
+
+The comparison page should show:
+
+Model performance metrics.
+Latency comparison.
+Precision and recall.
+mAP.
+Pothole-size recall.
+Performance graphs.
+Sample prediction comparisons.
+
+The UI must consume normalized application-level detection results.
+
+Do not place model-specific inference logic inside app.py.
+
+Cache loaded models appropriately.
+
+Do not reload models on every Streamlit rerun.
+
+18. EXPERIMENT MANAGEMENT AND REPRODUCIBILITY
+
+Create an experiment configuration system.
+
+Every experiment should record:
+
+Experiment ID.
+Date and time.
+Model architecture.
+Model checkpoint.
+Dataset version.
+Dataset split.
+Random seed.
+Training configuration.
+Evaluation configuration.
+Hardware details.
+Python version.
+Library versions.
+
+Save each experiment separately.
+
+Example:
+
+experiments/ | |-- yolov8_experiment_001/ | |-- config.yaml | |-- metrics.json | |-- training_log.csv | |-- checkpoint/ | |-- deformable_detr_experiment_001/ |-- config.yaml |-- metrics.json |-- training_log.csv |-- checkpoint/
+
+Never overwrite previous experiment results.
+
+Support resuming interrupted training.
+
+19. TESTING REQUIREMENTS
+
+Write automated tests using pytest.
+
+Test:
+
+Dataset tests
+Valid annotations.
+Invalid class IDs.
+Invalid bounding boxes.
+Missing image files.
+Missing label files.
+Empty annotations.
+Dataset conversion correctness.
+YOLOv8 tests
+Model initialization.
+Detection output normalization.
+Confidence filtering.
+Bounding-box conversion.
+Deformable DETR tests
+Model initialization.
+Preprocessing.
+Output post-processing.
+Bounding-box normalization.
+Confidence filtering.
+Evaluation tests
+IoU calculation.
+True positive matching.
+False positive matching.
+False negative matching.
+Precision.
+Recall.
+F1-score.
+mAP integration.
+Size-based recall.
+Benchmark tests
+Latency measurement.
+Warm-up handling.
+Result serialization.
+Integration tests
+Run both detector adapters using mocked model outputs.
+Verify identical application-level result schemas.
+Verify both models work with the shared detection service.
+
+Tests must not require:
+
+A GPU.
+Downloading pretrained weights.
+Access to external datasets.
+
+Use mocks for model inference.
+
+Provide separate optional integration tests for actual trained models.
+
+Run pytest and report the actual results.
+
+20. DOCUMENTATION
+
+Create or update the following:
+
+README.md
+
+docs/ | |-- architecture.md |-- dataset_preparation.md |-- training_guide.md |-- evaluation_methodology.md |-- experimental_results.md |-- limitations.md
+
+Document:
+
+Project overview.
+YOLOv8 architecture.
+Deformable DETR architecture.
+Dataset preparation.
+Dataset conversion.
+Training commands.
+Evaluation commands.
+Benchmarking commands.
+Dashboard launch instructions.
+Result interpretation.
+Hardware requirements.
+Reproducibility.
+Limitations.
+Future improvements.
+
+Include exact Linux/Ubuntu commands.
+
+21. RECOMMENDED PROJECT STRUCTURE
+
+Use the following structure or improve it while preserving separation of concerns.
+
+pothole-detection/ | |-- app.py |-- requirements.txt |-- README.md |-- pytest.ini |-- .gitignore | |-- config/ | |-- config.yaml | |-- experiment_config.yaml | |-- models/ | |-- yolov8/ | |-- deformable_detr/ | |-- dataset/ | |-- data.yaml | |-- src/ | |-- detection/ | | |-- base_detector.py | | |-- yolov8_detector.py | | |-- deformable_detr_detector.py | | |-- detector_factory.py | | |-- schemas.py | | | |-- data/ | | |-- dataset_validator.py | | |-- annotation_converter.py | | |-- dataset_statistics.py | | | |-- training/ | | |-- yolov8_trainer.py | | |-- detr_trainer.py | | | |-- evaluation/ | | |-- evaluator.py | | |-- metrics.py | | |-- benchmark.py | | |-- comparison.py | | |-- visualizer.py | | | |-- severity/ | | |-- severity_classifier.py | | | |-- processing/ | | |-- image_processor.py | | |-- annotation.py | | | |-- services/ | | |-- detection_service.py | | |-- metrics_service.py | | | |-- utils/ | |-- hardware_info.py | |-- logging_config.py | |-- scripts/ | |-- train_yolov8.py | |-- train_deformable_detr.py | |-- evaluate_models.py | |-- benchmark_models.py | |-- compare_models.py | |-- validate_dataset.py | |-- tests/ | |-- experiments/ | |-- results/ | |-- graphs/ | |-- visual_comparisons/ | |-- reports/ | |-- docs/
+
+22. EXECUTION WORKFLOW
+
+Follow this order.
+
+PHASE 1: Repository and hardware inspection.
+
+PHASE 2: Dataset validation and statistics.
+
+PHASE 3: Shared dataset and annotation pipeline.
+
+PHASE 4: YOLOv8 training pipeline.
+
+PHASE 5: Deformable DETR training pipeline.
+
+PHASE 6: Shared evaluation framework.
+
+PHASE 7: Performance benchmarking.
+
+PHASE 8: Visual comparison.
+
+PHASE 9: Severity analysis.
+
+PHASE 10: Streamlit integration.
+
+PHASE 11: Automated testing.
+
+PHASE 12: Final research report.
+
+Do not skip validation between phases.
+
+Do not start lengthy model training before checking the dataset and hardware.
+
+If training is too computationally expensive, implement the pipeline and perform a smaller smoke test first. Clearly distinguish a smoke test from a completed training experiment.
+
+Do not pretend that a training pipeline has been validated merely because its Python files compile.
+
+23. FINAL RESEARCH REPORT
+
+Generate:
+
+results/reports/final_comparative_analysis.md
+
+The report must contain:
+
+A. Introduction
+
+Explain why comparing CNN-based detectors with transformer-based detectors is relevant to road safety.
+
+B. Methodology
+
+Describe both architectures and their training configurations.
+
+C. Dataset
+
+Describe dataset size, annotations, distribution, and split.
+
+D. Experimental Setup
+
+Describe hardware, software, and training settings.
+
+E. Results
+
+Present actual measured metrics.
+
+F. Performance Comparison
+
+Compare detection quality, latency, model size, and computational requirements.
+
+G. Small Object Analysis
+
+Compare detection performance for small potholes.
+
+H. Severity Classification
+
+Discuss severity predictions and the limitations of the apparent-area heuristic.
+
+I. Discussion
+
+Explain why one architecture may outperform the other under the observed experimental conditions.
+
+J. Conclusion
+
+Determine which model is more appropriate for the intended application based on measured evidence.
+
+K. Limitations
+
+Discuss:
+
+Dataset limitations.
+Hardware limitations.
+Generalization.
+Camera perspective.
+Apparent-area severity estimation.
+Training variability.
+L. Future Work
+
+Discuss:
+
+Swin Transformer.
+Improved Deformable DETR.
+Instance segmentation.
+Depth estimation.
+Real-time video deployment.
+Model optimization.
+
+The conclusion must be based on actual results, not assumptions.
+
+24. IMPORTANT CODING RULES
+Use Python 3.10 or 3.11.
+Use type hints.
+Use modular code.
+Use pathlib.
+Use logging.
+Avoid unnecessary global state.
+Avoid duplicated logic.
+Use reproducible configurations.
+Keep YOLO-specific logic inside its adapter.
+Keep DETR-specific logic inside its adapter.
+Use a common detection result schema.
+Do not fabricate detections.
+Do not fabricate evaluation results.
+Do not fabricate training results.
+Do not silently skip errors.
+Do not silently change experiment configurations.
+Do not overwrite existing trained weights.
+Do not download large models without explicit user approval.
+Do not claim real-time performance without actual measurements.
+25. FINAL ACCEPTANCE CRITERIA
+
+The project will be considered complete when:
+
+YOLOv8 training pipeline is implemented.
+Deformable DETR training pipeline is implemented.
+Both architectures use the same pothole dataset.
+Dataset conversion is validated.
+Both models produce normalized detection outputs.
+Both models can be evaluated on the same test set.
+Precision, recall, F1, and mAP are calculated consistently.
+Small, medium, and large pothole detection is evaluated.
+Inference latency and throughput are measured.
+Visual prediction comparisons are generated.
+Severity predictions use identical classification logic.
+Streamlit supports selecting either detector.
+A comparative dashboard is available.
+Automated tests pass.
+Experimental configurations and outputs are saved.
+A comprehensive research report is generated.
+No experimental results are fabricated.
+26. FINAL IMPLEMENTATION REPORT
+
+At the end, provide:
+
+Existing repository inspection results.
+Dataset inspection results.
+Hardware inspection results.
+Files created or modified.
+YOLOv8 implementation details.
+Deformable DETR implementation details.
+Training commands.
+Actual training completion status.
+Actual test results.
+Actual evaluation metrics.
+Actual performance benchmarks.
+Comparison graphs and their locations.
+Known limitations.
+Exact commands to reproduce the experiments.
+Final recommendation based on measured evidence.
+
+IMPORTANT:
+
+Do not stop after creating a plan.
+
+Continue implementing the application, testing the code, and validating each phase.
+
+If the environment cannot perform full model training because of limited GPU resources, complete the implementation, run available tests and smoke tests, and document the exact steps required to perform full training on suitable hardware.
+
+Start by inspecting the existing repository and available pothole dataset.

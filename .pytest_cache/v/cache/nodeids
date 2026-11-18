@@ -1,0 +1,21 @@
+[
+  "tests/test_deformable_detr.py::test_categorize_pothole_size",
+  "tests/test_deformable_detr.py::test_detector_factory_deformable_detr",
+  "tests/test_deformable_detr.py::test_evaluate_detections",
+  "tests/test_deformable_detr.py::test_iou_calculation",
+  "tests/test_depth_service.py::test_depth_service_fallback",
+  "tests/test_detection_service.py::test_detection_service_with_mock",
+  "tests/test_detector_factory.py::test_detector_factory_registration",
+  "tests/test_detector_factory.py::test_detector_factory_unsupported",
+  "tests/test_image_utils.py::test_image_roundtrip_bytes",
+  "tests/test_image_utils.py::test_numpy_color_conversions",
+  "tests/test_severity_classifier.py::test_severity_classifier_invalid_input",
+  "tests/test_severity_classifier.py::test_severity_classifier_negative_input",
+  "tests/test_severity_classifier.py::test_severity_classifier_thresholds",
+  "tests/test_validation.py::test_validate_corrupt_image",
+  "tests/test_validation.py::test_validate_empty_bytes",
+  "tests/test_validation.py::test_validate_unsupported_format",
+  "tests/test_validation.py::test_validate_valid_image",
+  "tests/test_video_service.py::test_pothole_tracker_deduplication",
+  "tests/test_video_service.py::test_video_service_processing"
+]

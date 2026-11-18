@@ -1,0 +1,12 @@
+{
+    "python_version": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+    "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+    "processor": "x86_64",
+    "torch_version": "2.14.1+cu130",
+    "ultralytics_version": "8.4.189",
+    "transformers_version": "4.57.3",
+    "cuda_available": false,
+    "gpu_name": null,
+    "gpu_memory_gb": null,
+    "cpu_count": 16
+}
